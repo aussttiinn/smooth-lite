@@ -49,20 +49,22 @@ pub fn clean_beside(exe: &Path) {
 pub fn look(link: &Link) {
     let link = link.clone();
     thread("update", move || {
-        link.send(Msg::Release(match web::get(&format!("https://api.github.com/repos/{REPO}/releases/latest")) {
-            Ok(t) => release::read(&t).map_or(Answer::Nothing, Answer::Newest),
-            Err(e) if web::missing(&e) => Answer::Nothing,
-            Err(_) => Answer::Silence,
-        }));
+        // link.send(Msg::Release(match web::get(&format!("https://api.github.com/repos/{REPO}/releases/latest")) {
+        //     Ok(t) => release::read(&t).map_or(Answer::Nothing, Answer::Newest),
+        //     Err(e) if web::missing(&e) => Answer::Nothing,
+        //     Err(_) => Answer::Silence,
+        // }));
+        link.send(Msg::Release(Answer::Nothing));
     });
 }
 
 /// Fetch it and put it in place. When that has worked, this program only has to end.
-pub fn fetch(link: &Link, r: Release, trial: bool) {
+pub fn fetch(link: &Link, _r: Release, _trial: bool) {
     let link = link.clone();
     thread("update", move || {
-        let done = bytes(&link, &r).and_then(|b| replace(&exe(), &b, &r, trial));
-        link.send(Msg::Updated(done));
+        // let done = bytes(&link, &r).and_then(|b| replace(&exe(), &b, &r, trial));
+        // link.send(Msg::Updated(done));
+        link.send(Msg::Updated(Err("Updates are disabled in this build.".into())))
     });
 }
 fn bytes(link: &Link, r: &Release) -> Result<Vec<u8>, String> {
