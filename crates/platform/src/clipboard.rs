@@ -52,11 +52,8 @@ pub fn owner_program() -> Option<String> {
     crate::util::process_path(crate::wins::pid(h))
 }
 /// Ask to be told, through `WM_CLIPBOARDUPDATE`, when the clipboard changes.
-pub fn watch(h: isize) {
-    unsafe {
-        let _ = AddClipboardFormatListener(crate::util::hwnd(h));
-    }
-}
+/// Disabled in this build so clipboard contents are never monitored automatically.
+pub fn watch(_h: isize) {}
 
 /// More than this is not something to keep a note of.
 const LONGEST: usize = 200_000;
@@ -100,24 +97,9 @@ pub fn reader() -> isize {
     unsafe { CreateWindowExW(Default::default(), w!("STATIC"), None, Default::default(), 0, 0, 0, 0, Some(HWND_MESSAGE), None, None, None) }.map_or(0, crate::util::id)
 }
 
-/// For keeping, so secrets are left out.
-/// Several notifications may refer to the same clipboard contents. Check while
-/// open, before copying or decoding a potentially large bitmap. Zero is unknown.
-/// Nobody tells twice, so this waits up to two seconds for its turn: not for the thread with the windows.
-pub fn read_changed(owner: isize, last: &mut u32) -> Option<Clip> {
-    unsafe {
-        let _open = Open::within(owner, 400)?;
-        let sequence = GetClipboardSequenceNumber();
-        if sequence != 0 && sequence == *last {
-            return None;
-        }
-        if secret() {
-            return None;
-        }
-        let clip = read_open()?;
-        *last = GetClipboardSequenceNumber();
-        Some(clip)
-    }
+/// Clipboard history monitoring is disabled in this build.
+pub fn read_changed(_owner: isize, _last: &mut u32) -> Option<Clip> {
+    None
 }
 
 fn has(format: u32) -> bool {

@@ -1304,7 +1304,7 @@ impl Default for Games {
 }
 impl Default for Feeds {
     fn default() -> Self {
-        Self { github: String::new(), calendars: vec![], clipboard: true, skip_secrets: true, forget_days: 0, remember: Stash::OTHERS }
+        Self { github: String::new(), calendars: vec![], clipboard: false, skip_secrets: true, forget_days: 0, remember: Stash::OTHERS }
     }
 }
 
