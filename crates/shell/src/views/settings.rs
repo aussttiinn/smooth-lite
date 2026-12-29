@@ -5,7 +5,6 @@ use crate::ask::{Outcome, Who};
 use crate::state::*;
 use crate::ui::*;
 use smooth_core::config::*;
-use smooth_core::date::minutes;
 use smooth_core::i18n::{capital, english, percent, plural, tr, weekday_alone};
 use smooth_core::release::Version;
 use smooth_core::search::mentions;
@@ -1192,15 +1191,9 @@ fn keys(l: &mut List) {
 }
 
 /// How it went when a program was asked for its limits.
-fn asked(o: Outcome, who: Who) -> String {
+fn asked(o: Outcome, _who: Who) -> String {
     match o {
-        Outcome::None | Outcome::Limits => tr("Starts it for a moment now and then. That costs nothing from the limit"),
-        Outcome::Missing if who == Who::Claude => tr("Claude Code was not found on this computer"),
-        Outcome::Missing => tr("Codex was not found on this computer"),
-        Outcome::Old => tr("Your Claude Code is too old for this. Please update it"),
-        Outcome::Silent => return tr("{} did not answer. Smooth will try again").replace("{}", if who == Who::Claude { "Claude Code" } else { "Codex" }),
-        Outcome::Nothing => tr("It named no limits. Is it up to date and signed in with a plan?"),
-        Outcome::Spent => tr("Stopped until Smooth restarts, as asking was not free"),
+        Outcome::None => tr("Disabled in this offline build"),
     }
     .into()
 }

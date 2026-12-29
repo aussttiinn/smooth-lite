@@ -8,14 +8,13 @@ use crate::state::*;
 use crate::surface::Place;
 use crate::take::{self, Load};
 use crate::ui::Ui;
-use crate::views::{clips, topic};
+use crate::views::topic;
 use crate::win;
 use smooth_compose::Bitmap;
 use smooth_core::config::Island;
 use smooth_core::edit::TextBox;
 use smooth_core::i18n::tr;
 use smooth_core::rect;
-use smooth_core::secrets::looks_secret;
 use smooth_core::stash::{is_shot, Picture, Sort, Stash, StashKind};
 use smooth_platform::image::Pixels;
 use smooth_platform::{apps, clipboard, keys, util, vault, wins};
@@ -82,9 +81,8 @@ pub fn sweep(stash: &Stash) {
 
 impl App {
     /// Is this text to be on the list?
-    fn remembers(&self, t: &str) -> bool {
-        let f = &self.st.cfg.feeds;
-        f.clipboard && !(f.skip_secrets && looks_secret(t))
+    fn remembers(&self, _t: &str) -> bool {
+        false
     }
     /// Something was copied somewhere.
     pub fn copied(&mut self, c: Copied) {
@@ -247,7 +245,7 @@ impl App {
         }
         let (n, at) = (self.st.clips.len(), self.st.selected);
         let grid = self.st.sort == Sort::Pictures;
-        let row = if grid { clips::COLS } else { 1 };
+        let row = if grid { 3 } else { 1 };
         let last = n.saturating_sub(1);
         let on = self.st.clips.get(at).copied();
         let to = match self.ahead(k) {
@@ -257,8 +255,8 @@ impl App {
             VK_UP | VK_DOWN => at,
             VK_LEFT if grid => at.saturating_sub(1),
             VK_RIGHT if grid => (at + 1).min(last),
-            VK_PRIOR => at.saturating_sub(row * clips::PAGE),
-            VK_NEXT => (at + row * clips::PAGE).min(last),
+            VK_PRIOR => at.saturating_sub(row * 5),
+            VK_NEXT => (at + row * 5).min(last),
             VK_HOME if ctrl => 0,
             VK_END if ctrl => last,
             VK_TAB if ctrl => {
@@ -487,7 +485,7 @@ impl App {
                 let k = (200.0 / b.w as f32).min(150.0 / b.h as f32).min(1.0);
                 ((b.w as f32 * k).max(24.0), (b.h as f32 * k).max(24.0))
             }
-            None => ((self.gfx.shared.measure(&clips::title(&item), 13.0, 400, None).0 + 62.0).clamp(90.0, 280.0), 44.0),
+            None => ((self.gfx.shared.measure(&item.line(), 13.0, 400, None).0 + 62.0).clamp(90.0, 280.0), 44.0),
         };
         let (pw, ph) = ((w * scale).ceil() as u32, (h * scale).ceil() as u32);
         let (st, monitor) = (&self.st, self.st.monitor);
@@ -503,9 +501,8 @@ impl App {
                     let c = ui.c;
                     ui.plate(a, 13.0, if c.dark { smooth_core::color::rgb(0x26262b) } else { smooth_core::color::rgb(0xf6f6f8) });
                     let mut r = a.inset(7.0, 7.0);
-                    clips::tile(&ui, &item, r.cut_left(30.0), 9.0);
                     r.cut_left(9.0);
-                    ui.text(&clips::title(&item), rect(r.x, r.y, r.w, r.h), 13.0, 400, c.text);
+                    ui.text(&item.line(), rect(r.x, r.y, r.w, r.h), 13.0, 400, c.text);
                     ui.out = Default::default();
                 }
             }

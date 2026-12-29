@@ -1,6 +1,5 @@
 //! What each piece of glass shows. Views only read the state; clicking returns an `Act`.
 pub mod bar;
-pub mod clips;
 pub mod home;
 pub mod marks;
 pub mod menu;
@@ -9,7 +8,6 @@ pub mod quick;
 pub mod settings;
 pub mod start;
 pub mod switcher;
-pub mod update;
 pub mod welcome;
 pub mod widgets;
 
@@ -209,9 +207,7 @@ pub fn size(st: &State, sh: &Shared, ctx: Ctx, w: &What) -> (f32, f32) {
         What::Start => start::size(st, ctx),
         What::StartFolder(_) => start::folder_size(st, ctx),
         What::Code => bar::CODE_SIZE,
-        What::Clips => clips::size(ctx),
-        What::Shot => clips::shot_size(st),
-        What::Update => update::size(st, sh, ctx),
+        What::Clips | What::Shot | What::Update => (0.0, 0.0),
         What::Switcher => switcher::size(st, ctx),
         What::Quick(q) => quick::size(st, ctx, *q),
         What::Widget(_) | What::Weather | What::Windows(_) => widgets::size(st, ctx, w),
@@ -255,9 +251,7 @@ pub fn draw(ui: &mut Ui, w: &What) {
         What::Start => start::draw(ui),
         What::StartFolder(_) => start::folder(ui),
         What::Code => bar::code(ui),
-        What::Clips => clips::draw(ui),
-        What::Shot => clips::shot(ui),
-        What::Update => update::draw(ui),
+        What::Clips | What::Shot | What::Update => {}
         What::Switcher => switcher::draw(ui),
         What::Quick(q) => quick::draw(ui, *q),
         What::Widget(_) | What::Weather | What::Windows(_) | What::Carried(_) => widgets::draw(ui, w),
@@ -284,10 +278,8 @@ pub fn body(ui: &mut Ui, w: &What) {
         What::Home | What::Player => home::body(ui),
         What::Start => start::body(ui),
         What::StartFolder(_) => start::folder_body(ui),
-        What::Clips => clips::body(ui),
         What::Quick(q) => quick::body(ui, *q),
         What::Settings(p) => settings::body(ui, *p),
-        What::Update => update::body(ui),
         What::Menu(m) => menu::body(ui, m),
         What::Widget(_) | What::Weather | What::Windows(_) => widgets::body(ui, w),
         _ => {}

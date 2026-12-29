@@ -1131,7 +1131,7 @@ impl Default for Bar {
         use Island::*;
         Self {
             edge: Edge::Bottom,
-            order: vec![Disk, Memory, Cpu, Status, Pill, Apps, Ai],
+            order: vec![Status, Apps, Pill],
             left: vec![],
             right: vec![],
             locked: false,
@@ -1222,11 +1222,11 @@ impl Default for PillCfg {
 impl Default for Home {
     fn default() -> Self {
         Self {
-            media: true,
+            media: false,
             new_songs: false,
-            timer: true,
-            stash: true,
-            todo: true,
+            timer: false,
+            stash: false,
+            todo: false,
             notifications: true,
             calendar: true,
             focus_minutes: 25,
@@ -1311,9 +1311,9 @@ impl Default for Feeds {
 impl Default for Ai {
     fn default() -> Self {
         Self {
-            t3: true,
-            claude: true,
-            codex: true,
+            t3: false,
+            claude: false,
+            codex: false,
             ask_claude: false,
             ask_codex: false,
             orca: false,

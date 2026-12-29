@@ -7,7 +7,6 @@ use windows::Win32::System::DataExchange::*;
 use windows::Win32::System::Memory::*;
 use windows::Win32::System::Ole::*;
 use windows::Win32::UI::Shell::*;
-use windows::Win32::UI::WindowsAndMessaging::*;
 
 #[derive(Clone, Debug, PartialEq)]
 pub enum Clip {
@@ -42,19 +41,6 @@ impl Drop for Open {
     }
 }
 
-/// The window that last put something in.
-pub fn owner() -> isize {
-    unsafe { GetClipboardOwner() }.map_or(0, crate::util::id)
-}
-/// The program that window belongs to, if it can be told.
-pub fn owner_program() -> Option<String> {
-    let h = unsafe { GetClipboardOwner() }.ok()?;
-    crate::util::process_path(crate::wins::pid(h))
-}
-/// Ask to be told, through `WM_CLIPBOARDUPDATE`, when the clipboard changes.
-/// Disabled in this build so clipboard contents are never monitored automatically.
-pub fn watch(_h: isize) {}
-
 /// More than this is not something to keep a note of.
 const LONGEST: usize = 200_000;
 /// Nor are more files than this. A part of them would look like all, and long lists take Windows ever longer.
@@ -69,9 +55,6 @@ pub unsafe fn text_in(g: HGLOBAL) -> Option<String> {
     let b = unsafe { copy(g) }?;
     let t = crate::util::text(&b.as_chunks::<2>().0.iter().map(|c| u16::from_le_bytes(*c)).collect::<Vec<_>>());
     (!t.trim().is_empty() && t.len() < LONGEST).then_some(t)
-}
-fn bytes(format: u32) -> Option<Vec<u8>> {
-    unsafe { copy(HGLOBAL(GetClipboardData(format).ok()?.0)) }
 }
 unsafe fn copy(g: HGLOBAL) -> Option<Vec<u8>> {
     unsafe {
@@ -91,54 +74,6 @@ pub fn read_text(owner: isize) -> Option<String> {
     unsafe { text_in(HGLOBAL(GetClipboardData(CF_UNICODETEXT.0 as u32).ok()?.0)) }
 }
 
-/// A window for a thread to read with. Windows lets everyone in who names the same window, or none at
-/// all, and whoever closes the clipboard first closes it for the others too.
-pub fn reader() -> isize {
-    unsafe { CreateWindowExW(Default::default(), w!("STATIC"), None, Default::default(), 0, 0, 0, 0, Some(HWND_MESSAGE), None, None, None) }.map_or(0, crate::util::id)
-}
-
-/// Clipboard history monitoring is disabled in this build.
-pub fn read_changed(_owner: isize, _last: &mut u32) -> Option<Clip> {
-    None
-}
-
-fn has(format: u32) -> bool {
-    unsafe { IsClipboardFormatAvailable(format) }.is_ok()
-}
-fn secret() -> bool {
-    let named = |name| Some(unsafe { RegisterClipboardFormatW(name) }).filter(|f| has(*f));
-    named(w!("ExcludeClipboardContentFromMonitorProcessing")).is_some()
-        || named(w!("Clipboard Viewer Ignore")).is_some()
-        || named(w!("CanIncludeInClipboardHistory")).and_then(bytes).is_some_and(|b| b.first() == Some(&0))
-        // A page cannot mark anything as secret, but Chrome, Edge and the like leave its address.
-        || named(w!("Chromium internal source URL")).and_then(bytes).is_some_and(|b| from_passwords(&b))
-}
-/// Whether an address is a page of Google Password Manager.
-fn from_passwords(url: &[u8]) -> bool {
-    url.starts_with(b"https://passwords.google.com/")
-}
-
-fn read_open() -> Option<Clip> {
-    unsafe {
-        if has(CF_HDROP.0 as u32) {
-            let d = HDROP(GetClipboardData(CF_HDROP.0 as u32).ok()?.0);
-            return Some(Clip::Files(dropped(d))).filter(|c| *c != Clip::Files(vec![]));
-        }
-        if has(CF_UNICODETEXT.0 as u32) {
-            return text_in(HGLOBAL(GetClipboardData(CF_UNICODETEXT.0 as u32).ok()?.0)).map(Clip::Text);
-        }
-        // The usual bitmap knows nothing of transparency.
-        let png = RegisterClipboardFormatW(PNG);
-        if let Some(b) = has(png).then(|| bytes(png)).flatten().filter(|b| b.starts_with(b"\x89PNG\r\n\x1a\n")) {
-            return Some(Clip::Png(b));
-        }
-        if has(CF_DIB.0 as u32) {
-            return dib(&bytes(CF_DIB.0 as u32)?).map(Clip::Image);
-        }
-        None
-    }
-}
-
 /// Paths carried by a drag or a file copy; none if there are too many.
 pub fn dropped(d: HDROP) -> Vec<String> {
     unsafe {
@@ -153,43 +88,6 @@ pub fn dropped(d: HDROP) -> Vec<String> {
                 crate::util::text(&b)
             })
             .collect()
-    }
-}
-
-/// A device-independent bitmap. GDI converts every variant for us.
-fn dib(b: &[u8]) -> Option<Pixels> {
-    unsafe {
-        if b.len() < size_of::<BITMAPINFOHEADER>() {
-            return None;
-        }
-        let h = std::ptr::read_unaligned(b.as_ptr() as *const BITMAPINFOHEADER);
-        let (w, rows) = (h.biWidth, h.biHeight.unsigned_abs());
-        if h.biSize < 40 || w <= 0 || rows == 0 || w > 20_000 || rows > 20_000 || w as usize * rows as usize > crate::image::MOST_PIXELS || !matches!(h.biBitCount, 8 | 16 | 24 | 32) {
-            return None;
-        }
-        let colors = if h.biBitCount <= 8 {
-            if h.biClrUsed > 0 {
-                h.biClrUsed.min(256)
-            } else {
-                1 << h.biBitCount
-            }
-        } else {
-            h.biClrUsed.min(256)
-        };
-        let masks = if h.biCompression == BI_BITFIELDS.0 && h.biSize == 40 { 12 } else { 0 };
-        let start = h.biSize as usize + masks + colors as usize * 4;
-        let stride = (w as usize * h.biBitCount as usize).div_ceil(32) * 4;
-        if b.len() < start + stride * rows as usize {
-            return None;
-        }
-        let dc = GetDC(None);
-        let bmp = CreateDIBitmap(dc, Some(&h), CBM_INIT as u32, Some(b.as_ptr().add(start) as _), Some(b.as_ptr() as *const BITMAPINFO), DIB_RGB_COLORS);
-        ReleaseDC(None, dc);
-        let p = crate::image::from_hbitmap(bmp);
-        let _ = DeleteObject(bmp.into());
-        let mut p = p?;
-        p.bgra.as_chunks_mut::<4>().0.iter_mut().for_each(|q| q[3] = 255);
-        Some(p)
     }
 }
 

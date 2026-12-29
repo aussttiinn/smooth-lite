@@ -3294,11 +3294,7 @@ impl App {
             }
             return;
         }
-        let at = match by {
-            Maker::T3 => vec![os::agents::root().and_then(|r| os::agents::stamp(&r))],
-            Maker::Copilot => os::copilot::stamp(&of.files),
-            Maker::OpenCode => vec![os::opencode::database().and_then(|f| os::opencode::stamp(&f))],
-        };
+        let at: Vec<Option<(u64, std::time::SystemTime)>> = vec![];
         if at != of.at || of.looked.is_none_or(|t| by != Maker::T3 && t.elapsed() > AGAIN) {
             (of.at, of.looked) = (at, Some(Instant::now()));
             jobs::agents(&self.link, by);

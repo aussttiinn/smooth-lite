@@ -410,17 +410,12 @@ impl App {
                     self.dirty |= topic::NOTES;
                 }
                 let session = self.st.agents.iter().flatten().find(|a| a.id == id && a.by != Maker::T3);
-                let shows = self.st.app_by(Maker::OpenCode).filter(|_| session.is_some_and(|a| a.by == Maker::OpenCode));
-                if let Some(app) = shows {
-                    self.act(Act::Url(smooth_platform::opencode::link(&app.name, &id)), at);
-                } else if let Some(a) = session {
+                if let Some(a) = session {
                     let (window, title) = (self.st.window(a).map(|w| w.hwnd), a.title.clone());
                     match window {
                         Some(h) => self.act(Act::Window(h), at),
                         None => self.say(tr("Its window was not found"), &title),
                     }
-                } else if let Some(link) = smooth_platform::agents::root().and_then(|r| smooth_platform::agents::link(&r, &id)) {
-                    self.act(Act::Url(link), at);
                 }
             }
             Act::NoteOpen(id) => {
