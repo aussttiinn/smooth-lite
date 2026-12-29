@@ -32,8 +32,7 @@ fn page(p: Page) -> (char, &'static str) {
         Page::Search => (g::SEARCH, tr("Start and search")),
         Page::Alerts => (g::BELL, tr("Notifications")),
         Page::Keys => (g::KEYBOARD, tr("Shortcuts")),
-        Page::Ai => (g::BOLT, tr("AI limits")),
-        Page::Feeds => (g::GLOBE, tr("Weather and accounts")),
+        Page::Feeds => (g::CALENDAR, tr("Calendars")),
         Page::Privacy => (g::SHIELD, tr("Privacy")),
         Page::About => (g::INFO, tr("About")),
     }
@@ -479,8 +478,7 @@ fn keys_of(p: Page) -> &'static [&'static str] {
             "alerts.downloads",
         ],
         Page::Keys => &["general.win_key", "general.alt_tab", "general.media_keys", "general.clips_key", "general.search_key", "switcher.same_app"],
-        Page::Ai => &["ai.t3", "ai.claude", "ai.codex", "ai.ask_claude", "ai.ask_codex", "ai.orca", "ai.number", "ai.both", "ai.count", "ai.detail", "ai.grouped", "ai.warn"],
-        Page::Feeds => &["weather.units", "weather.air"],
+        Page::Feeds => &[],
         Page::Privacy => &["feeds.clipboard", "feeds.skip_secrets", "feeds.forget_days", "feeds.remember"],
         Page::About => &["general.updates"],
     }
@@ -515,7 +513,6 @@ fn page_rows(l: &mut List, p: Page) {
         Page::Search => search(l),
         Page::Alerts => alerts(l),
         Page::Keys => keys(l),
-        Page::Ai => ai(l),
         Page::Feeds => feeds(l),
         Page::Privacy => privacy(l),
         Page::About => about(l),
@@ -840,8 +837,7 @@ fn islands(l: &mut List) {
     }
     l.pick(tr("A click on the clock opens"), "", picks!(cfg.status.calendar, status.calendar; tr("Home") => false, tr("Calendar") => true));
     if cfg.weather.town.is_some() {
-        symbol(l, tr("Weather"), Symbol::Weather);
-    }
+        }
     symbol(l, tr("Network"), Symbol::Network);
     symbol(l, tr("Sound"), Symbol::Sound);
     if st.battery.is_some() {
@@ -884,7 +880,6 @@ fn pill(l: &mut List) {
     l.select(tr("The pill at rest"), about, label, widest, Menu::AtRest);
     match cfg.pill.at_rest {
         AtRest::Words => l.field(tr("Your own words"), tr("Without any, it greets you"), Field::Words, &super::bar::greeting(st)),
-        AtRest::Weather if cfg.weather.town.is_none() => l.button(tr("Town"), tr("Weather comes from Open-Meteo once you choose one"), tr("Choose"), Act::Open(What::Settings(Page::Feeds))),
         _ => {}
     }
     l.toggle(tr("Music"), tr("What plays is listed below, so that you can leave it out"), cfg.pill.music, |c| c.pill.music ^= true);
@@ -903,7 +898,6 @@ fn pill(l: &mut List) {
         l.toggle(tr("Keys for the music"), tr("Previous, pause and next while you point at the pill"), cfg.pill.keys, |c| c.pill.keys ^= true);
         l.toggle(tr("How far the song is"), tr("A thin line at the bottom of the pill"), cfg.pill.progress, |c| c.pill.progress ^= true);
         l.toggle(tr("The player on its own"), tr("A click on the music opens only the player instead of all of Home"), cfg.pill.player, |c| c.pill.player ^= true);
-        l.toggle(tr("Lyrics"), tr("Title and artist of what plays go to lrclib.net"), cfg.pill.lyrics, |c| c.pill.lyrics ^= true);
     }
     if st.bright.is_some() {
         l.toggle(tr("Brightness"), tr("The pill shows it instead of the Windows bubble"), cfg.pill.brightness, |c| c.pill.brightness ^= true);
@@ -985,7 +979,6 @@ fn home(l: &mut List) {
     l.section(tr("What the pill opens"));
     l.toggle(tr("Music"), "", cfg.home.media, |c| c.home.media ^= true);
     l.toggle(tr("Timer and focus"), "", cfg.home.timer, |c| c.home.timer ^= true);
-    l.toggle(tr("Stash"), tr("Remembers what you copied"), cfg.home.stash, |c| c.home.stash ^= true);
     l.toggle(tr("To do"), "", cfg.home.todo, |c| c.home.todo ^= true);
     l.toggle(tr("Notifications"), "", cfg.home.notifications, |c| c.home.notifications ^= true);
     l.toggle(tr("Calendar"), "", cfg.home.calendar, |c| c.home.calendar ^= true);
@@ -1109,28 +1102,6 @@ fn alerts(l: &mut List) {
     l.toggle(tr("Offer login codes"), tr("A code from a message is one click from the clipboard"), cfg.alerts.codes, |c| c.alerts.codes ^= true);
     l.toggle(tr("Screenshots"), tr("They wait in the pill for a moment, to be dragged where you need them"), cfg.alerts.shots, |c| c.alerts.shots ^= true);
     l.toggle(tr("Downloads"), tr("A file waits in the pill once it is complete, to be opened or dragged away"), cfg.alerts.downloads, |c| c.alerts.downloads ^= true);
-    l.section("T3 Code");
-    l.pick(
-        tr("Agents"),
-        if st.found.t3.is_some() { tr("The pill tells, a click opens the thread") } else { tr("T3 Code is not on this computer") },
-        picks!(cfg.alerts.agents, alerts.agents; tr("Off") => Agents::Off, tr("When needed") => Agents::Needed, tr("Also when done") => Agents::All),
-    );
-    if st.found.copilot || cfg.alerts.copilot != Agents::Off {
-        l.section("GitHub Copilot");
-        l.pick(
-            tr("Agents"),
-            tr("The pill tells, a click opens its window"),
-            picks!(cfg.alerts.copilot, alerts.copilot; tr("Off") => Agents::Off, tr("When needed") => Agents::Needed, tr("Also when done") => Agents::All),
-        );
-    }
-    if st.found.opencode || cfg.alerts.opencode != Agents::Off {
-        l.section("OpenCode");
-        l.pick(
-            tr("Agents"),
-            tr("Cannot tell when it asks for permission"),
-            picks!(cfg.alerts.opencode, alerts.opencode; tr("Off") => Agents::Off, tr("When needed") => Agents::Needed, tr("Also when done") => Agents::All),
-        );
-    }
     l.section(tr("From other programs"));
     for id in &cfg.alerts.muted {
         let k = id.clone();
@@ -1159,9 +1130,6 @@ fn keys(l: &mut List) {
         l.toggle(tr("Alt and the key above Tab"), tr("Goes through the windows of the app in front"), cfg.switcher.same_app, |c| c.switcher.same_app ^= true);
     }
     l.toggle(tr("Volume keys"), tr("The pill shows the volume instead of the Windows bubble"), cfg.general.media_keys, |c| c.general.media_keys ^= true);
-    l.toggle("Win+V", if cfg.feeds.clipboard { tr("What you copied, with pictures and a search") } else { tr("Needs “Remember what I copy”, under Privacy") }, cfg.general.clips_key, |c| {
-        c.general.clips_key ^= true
-    });
     if cfg.general.win_key {
         l.toggle("Win+S", tr("Opens this search. Switched off, that of Windows"), cfg.general.search_key, |c| c.general.search_key ^= true);
     }
@@ -1174,7 +1142,6 @@ fn keys(l: &mut List) {
         ("Win + X", tr("System tools")),
         ("Win + N", tr("Notifications")),
         ("Win + B", tr("Apps in the background")),
-        ("Win + V", tr("What you copied")),
         ("Win + Ctrl + V", tr("Sound")),
         ("Alt + Tab", tr("Switch windows")),
         ("Ctrl + ↵", tr("Open a result as administrator")),
@@ -1190,129 +1157,14 @@ fn keys(l: &mut List) {
     l.note(tr("While a window that runs as administrator is in front, Windows keeps these keys to itself."));
 }
 
-/// How it went when a program was asked for its limits.
-fn asked(o: Outcome, _who: Who) -> String {
-    match o {
-        Outcome::None => tr("Disabled in this offline build"),
-    }
-    .into()
-}
-fn ai(l: &mut List) {
-    let st = l.ui.st;
-    let cfg = &st.cfg;
-    l.section(tr("Where the numbers come from"));
-    match st.found.t3 {
-        Some(n) => {
-            let sub = if cfg.ai.t3 { format!("{} {}", tr("Found:"), plural(n as u64, "account with limits", "accounts with limits")) } else { tr("Nothing is read").into() };
-            l.toggle("T3 Code", &sub, cfg.ai.t3, |c| c.ai.t3 ^= true)
-        }
-        None => {
-            l.row("T3 Code", tr("Not on this PC. It knows the limits of all accounts you use in it"), 0.0);
-        }
-    }
-    if cfg.ai.orca || st.found.orca.is_some() {
-        let sub = match st.found.orca {
-            Some(n) if cfg.ai.orca => format!("{} {}", tr("Found:"), plural(n as u64, "account with limits", "accounts with limits")),
-            _ => tr("Nothing is read").into(),
-        };
-        l.toggle("Orca", &sub, cfg.ai.orca, |c| c.ai.orca ^= true);
-    }
-    let (now, sub) = match (cfg.ai.claude, st.claude_ready, st.found.claude) {
-        (true, true, _) => (Claude::Code, tr("Connected: limits update while you use it")),
-        (true, _, true) => (Claude::App, tr("Claude Code also tells when limits start over")),
-        (false, _, true) => (Claude::Off, tr("Nothing is read")),
-        // It is asked instead of connected.
-        (true, ..) if cfg.ai.ask_claude => (Claude::Code, tr("Reads your limits from Claude Code, never your account")),
-        _ => (Claude::Off, tr("Reads your limits from Claude Code, never your account")),
-    };
-    let mut ways = vec![(tr("Off"), Claude::Off), (tr("App"), Claude::App), ("Claude Code", Claude::Code)];
-    ways.retain(|w| w.1 != Claude::App || st.found.claude);
-    l.choose("Claude", sub, &ways.into_iter().map(|(n, c)| (n.to_string(), now == c, Act::Claude(c))).collect::<Vec<_>>());
-    l.toggle(tr("Ask Claude Code for its limits"), &asked(st.found.asked[Who::Claude as usize], Who::Claude), cfg.ai.claude && cfg.ai.ask_claude, |c| {
-        c.ai.ask_claude = !(c.ai.claude && c.ai.ask_claude);
-        c.ai.claude |= c.ai.ask_claude;
-    });
-    l.toggle("Codex", tr("Reads what it writes down on this PC"), cfg.ai.codex, |c| {
-        c.ai.codex ^= true;
-        c.ai.ask_codex &= c.ai.codex;
-    });
-    l.toggle(tr("Ask Codex for its limits"), &asked(st.found.asked[Who::Codex as usize], Who::Codex), cfg.ai.codex && cfg.ai.ask_codex, |c| {
-        c.ai.ask_codex = !(c.ai.codex && c.ai.ask_codex);
-        c.ai.codex |= c.ai.ask_codex;
-    });
-    for (i, s) in cfg.ai.sources.iter().enumerate() {
-        let name = if s.starts_with("https://") { short_url(s) } else { smooth_platform::util::file_stem(s) };
-        let sub = match st.found.own.get(i) {
-            Some(0) => tr("No limits in there").to_string(),
-            Some(n) => plural(*n as u64, "account with limits", "accounts with limits"),
-            None => String::new(),
-        };
-        let gone = s.clone();
-        l.button(&name, &sub, tr("Remove"), Act::Set(Rc::new(move |c| c.ai.sources.retain(|x| *x != gone))));
-    }
-    l.field(tr("Something else"), tr("A JSON file or an https:// address"), Field::Limits, "C:\\…\\limits.json");
-    l.button(tr("Example of such a file"), tr("Any program or script can write one"), tr("Copy"), Act::Copy(EXAMPLE.into()));
-    if !st.accounts.is_empty() {
-        l.section(tr("Accounts"));
-        for (p, seat) in st.accounts.iter().zip(seats(&cfg.ai, &st.accounts)) {
-            let left = match &p.shown(&cfg.ai, utc(st))[..] {
-                [] => p.balance.as_ref().map_or(String::new(), |b| tr("{} left").replace("{}", &b.text())),
-                [w] => limit(&cfg.ai, w.used),
-                all => all.iter().map(|w| super::bar::percent(cfg.ai.shown(w.used / 100.0))).collect::<Vec<_>>().join(" · "),
-            };
-            let sub = [&p.maker, &left].into_iter().filter(|s| !s.is_empty() && **s != p.name).cloned().collect::<Vec<_>>().join(smooth_core::i18n::comma());
-            let to = |s: Showing| -> Change {
-                let id = p.id.clone();
-                Rc::new(move |c: &mut Config| {
-                    c.ai.accounts.insert(id.clone(), s);
-                })
-            };
-            l.pick(&p.name, &sub, &[(tr("On the bar"), Showing::Bar), (tr("In the panel"), Showing::Panel), (tr("Hidden"), Showing::Hidden)].map(|(n, s)| (n, seat == s, to(s))));
-        }
-    }
-    l.section(tr("On the bar"));
-    let all = details();
-    let widest = all.iter().map(|d| l.ui.p.measure(d.1, 13.0, 600)).fold(0.0, f32::max);
-    let label = all.iter().find(|d| d.0 == cfg.ai.detail).map_or("", |d| d.1);
-    l.select(tr("How much to show"), tr("A click always shows everything"), label, widest, Menu::Limits);
-    l.pick(tr("Numbers and rings show"), "", picks!(cfg.ai.count, ai.count; tr("What is left") => Count::Left, tr("What is used") => Count::Used));
-    l.toggle(tr("Session and week together"), tr("Each account has a ring of its own, the session around the week"), cfg.ai.both, |c| c.ai.both ^= true);
-    if !cfg.ai.both {
-        l.pick(tr("Which limit"), "", picks!(cfg.ai.number, ai.number; tr("The most used") => Number::Fullest, tr("Session") => Number::Session, tr("Week") => Number::Week));
-    }
-    l.toggle(tr("Accounts of one service together"), tr("In short lines, for those who have many"), cfg.ai.grouped, |c| c.ai.grouped ^= true);
-    let on = cfg.bar.zone(Island::Ai).is_some();
-    let sub = l.room(Island::Ai);
-    l.switch(tr("Show this island"), sub, on, Act::Set(Rc::new(move |c| c.bar.put(Island::Ai, (!on).then_some(Zone::Middle)))));
-    l.section(tr("Notifications"));
-    l.toggle(tr("Tell me about my limits"), tr("When one is nearly used up, and when it is back"), cfg.ai.warn, |c| c.ai.warn ^= true);
-}
-
 fn feeds(l: &mut List) {
     let st = l.ui.st;
     let cfg = &st.cfg;
-    l.section(tr("Weather"));
-    match &cfg.weather.town {
-        Some(t) => l.button(&t.name, &t.region, tr("Remove"), Act::Set(Rc::new(|c| c.weather.town = None))),
-        None => {
-            l.field(tr("Town"), tr("Weather comes from Open-Meteo once you choose one"), Field::Town, tr("Search for a town"));
-            for t in st.towns.iter().take(6) {
-                l.button(&t.name, &t.region, tr("Choose"), Act::Town(t.clone()));
-            }
-            if st.towns.is_empty() {
-                l.button(tr("Where I am"), tr("Asks Windows once, to about a kilometre"), tr("Choose"), Act::Here);
-            }
-        }
-    }
-    l.pick(tr("Units"), "", picks!(cfg.weather.units, weather.units; "°C" => Units::Celsius, "°F" => Units::Fahrenheit));
-    if cfg.weather.town.is_some() {
-        l.toggle(tr("Air quality"), tr("With °C by the European index, with °F by the American one"), cfg.weather.air, |c| c.weather.air ^= true);
-    }
     l.section(tr("Calendars"));
     for (i, u) in cfg.feeds.calendars.iter().enumerate() {
         l.button(
             &short_url(u),
-            tr("Refreshes every half hour"),
+            "Local .ics file",
             tr("Remove"),
             Act::Set(Rc::new(move |c| {
                 if i < c.feeds.calendars.len() {
@@ -1321,34 +1173,15 @@ fn feeds(l: &mut List) {
             })),
         );
     }
-    l.field(tr("Add a calendar"), tr("Private .ics address from Google, Outlook or Apple"), Field::Calendar, "https://… or C:\\…ics");
-    l.note(tr("Holidays come the same way: from the .ics address of a calendar with those of your country."));
-    l.section(tr("Accounts"));
-    l.field("GitHub", tr("Shows public contributions of this user"), Field::Github, tr("User name"));
+    l.field(tr("Add a calendar"), "Path to a local .ics file", Field::Calendar, "C:\\…\\calendar.ics");
 }
 
 fn privacy(l: &mut List) {
-    let st = l.ui.st;
-    let cfg = &st.cfg;
     l.section(tr("What stays here"));
-    l.note(tr("There is no account and no tracking. Notes, clipboard and screen time live in one folder on this PC and are never sent anywhere."));
+    l.note("This build is completely offline. Networking, automatic updates, location access, background clipboard monitoring, weather, lyrics, GitHub, and AI integrations have all been removed.");
     l.note(tr("Login codes are forgotten when Smooth closes, unless you pin one. Notifications are only read while the home panel, the pill or login codes need them."));
-    l.toggle(tr("Remember what I copy"), tr("Passwords from password managers are always skipped"), cfg.feeds.clipboard, |c| c.feeds.clipboard ^= true);
-    if cfg.feeds.clipboard {
-        l.toggle(tr("Leave out keys and tokens"), tr("Text that looks like an access key or a private key is not remembered"), cfg.feeds.skip_secrets, |c| c.feeds.skip_secrets ^= true);
-    }
-    // Things can also be dragged there while copying is not remembered.
-    l.pick(tr("Forget copied things after"), tr("What you keep stays"), picks!(cfg.feeds.forget_days, feeds.forget_days; tr("Never") => 0, tr("1 day") => 1, tr("1 week") => 7, tr("1 month") => 30));
-    l.pick(
-        tr("How many copied things are remembered"),
-        &tr("And up to {} pictures").replace("{}", &Stash::pictures(cfg.feeds.remember).to_string()),
-        picks!(cfg.feeds.remember, feeds.remember; "50" => 50, "150" => 150, "500" => 500),
-    );
-    l.section(tr("What goes online"));
-    l.note(tr("GitHub is asked for new versions, unless you switch that off. The rest only if you switch it on: weather (Open-Meteo), calendars at the addresses you add, public contributions from GitHub. Web searches open in your browser."));
-    l.note(tr("Lyrics come from lrclib.net, also only if you switch them on. It is told the title and the artist of each song, once."));
     l.button(tr("Your data"), "", tr("Open folder"), Act::Url(smooth_platform::util::data_dir().to_string_lossy().into_owned()));
-    l.button(tr("Settings in a file"), tr("For another PC or to be safe. The addresses of your calendars are in it too"), tr("Save…"), Act::KeepSettings);
+    l.button(tr("Settings in a file"), "Save a copy of your settings", tr("Save…"), Act::KeepSettings);
     l.button(tr("Settings from a file"), tr("Takes the place of what is set now"), tr("Load…"), Act::LoadSettings);
 }
 

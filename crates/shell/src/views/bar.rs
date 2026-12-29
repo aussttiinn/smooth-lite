@@ -1233,6 +1233,11 @@ fn says(f: &mut Flow, st: &State, ctx: Ctx, what: Pill, wide: f32) {
         Pill::Idle => match (st.cfg.pill.at_rest, &st.weather) {
             // As round as it gets.
             (AtRest::Dot, _) => f.add(PILL_H, |ui, r| ui.p.circle(r.cx(), r.cy(), 3.5, c.accent)),
+            (AtRest::Greeting, _) => {
+                let dnd = st.cfg.alerts.do_not_disturb;
+                let (icon, color) = if dnd { (g::BELL_OFF, c.faint) } else { (g::BELL, c.text) };
+                f.add(PILL_H, |ui, r| ui.p.icon(icon, r, 16.0, color));
+            }
             (AtRest::Weather, Some(w)) => {
                 f.gap(16.0);
                 f.text(sky_glyph(w.sky, w.day), 16.0, 400, c.text);
