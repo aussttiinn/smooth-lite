@@ -1027,6 +1027,8 @@ pub struct Alerts {
     pub muted: Vec<String>,
     /// Apps whose flashing means nothing. Their notifications still count.
     pub no_flash: Vec<String>,
+    /// Custom notification dot colors by app name/match (case-insensitive substring -> "#rrggbb").
+    pub dot_colors: BTreeMap<String, String>,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -1205,7 +1207,7 @@ impl Default for Status {
             seconds: false,
             date: DateShows::Day,
             two_lines: false,
-            calendar: false,
+            calendar: true,
             hidden: vec![],
             battery_percent: Percentage::Always,
             devices: false,
@@ -1228,7 +1230,7 @@ impl Default for Home {
             stash: false,
             todo: false,
             notifications: true,
-            calendar: true,
+            calendar: false,
             focus_minutes: 25,
             break_minutes: 0,
             timers: [5, 15],
@@ -1281,7 +1283,7 @@ impl Default for Alerts {
             quiet_shared: true,
             in_pill: true,
             card: Corner::Off,
-            only_ours: false,
+            only_ours: true,
             flashing: false,
             screen: TellOn::All,
             codes: true,
@@ -1294,6 +1296,7 @@ impl Default for Alerts {
             downloads: false,
             muted: vec![],
             no_flash: vec![],
+            dot_colors: BTreeMap::new(),
         }
     }
 }
@@ -1397,7 +1400,7 @@ impl Config {
     }
     /// Without ours, those of Windows are all there is.
     pub fn hides_banners(&self) -> bool {
-        self.alerts.in_pill && self.alerts.only_ours
+        self.alerts.in_pill
     }
     /// Does anything need the notifications of other programs? If not, nobody reads them.
     pub fn reads_notifications(&self) -> bool {
@@ -1750,17 +1753,17 @@ mod tests {
         b.put(Github, Some(Zone::Middle));
         b.toggle_tray_pin("app:chat:1");
         b.arrange(Layout::Windows);
-        assert_eq!((&b.left[..], &b.order[..], &b.right[..]), (&[Apps][..], &[Pill][..], &[Disk, Memory, Cpu, Ai, Github, Tray, Status, ShowDesktop][..]));
+        assert_eq!((&b.left[..], &b.order[..], &b.right[..]), (&[Apps][..], &[Pill][..], &[Github, Tray, Status, ShowDesktop][..]));
         // Choosing it again leaves alone what was moved since.
         b.right.swap(0, 1);
         b.arrange(Layout::Windows);
-        assert_eq!((b.layout(), b.right[0]), (Some(Layout::Windows), Memory));
+        assert_eq!((b.layout(), b.right[0]), (Some(Layout::Windows), Tray));
         b.arrange(Layout::Middle);
-        assert_eq!((&b.left[..], &b.order[..], &b.right[..]), (&[][..], &[Memory, Disk, Cpu, Github, Tray, Status, Pill, Apps, Ai][..], &[ShowDesktop][..]));
+        assert_eq!((&b.left[..], &b.order[..], &b.right[..]), (&[][..], &[Github, Tray, Status, Pill, Apps][..], &[ShowDesktop][..]));
         b.put(Status, Some(Zone::Right));
         assert_eq!(b.layout(), None);
         b.reset_layout();
-        assert_eq!((&b.left[..], &b.order[..], &b.right[..]), (&[][..], &[Disk, Memory, Cpu, Tray, Status, Pill, Apps, Ai][..], &[][..]));
+        assert_eq!((&b.left[..], &b.order[..], &b.right[..]), (&[][..], &[Tray, Status, Apps, Pill][..], &[][..]));
     }
     #[test]
     fn a_bar_on_some_screens() {

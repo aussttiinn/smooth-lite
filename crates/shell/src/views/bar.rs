@@ -18,7 +18,7 @@ use smooth_platform::stats::{Disk, Gpu};
 use smooth_platform::tray::Pace;
 
 pub const H: f32 = 40.0;
-pub const PILL_H: f32 = 46.0;
+pub const PILL_H: f32 = H;
 pub const SLOT: f32 = 42.0;
 /// The sprite of the mark, among those of the apps, and the picture for it among the chosen ones.
 pub const START: &str = "start:";
@@ -716,7 +716,7 @@ fn island(f: &mut Flow, st: &State, ctx: Ctx, i: Island) {
                 return;
             }
             let long = st.long_date(day) + &st.second(day).map_or(String::new(), |d| format!(" · {}", d.full));
-            let (name, opens) = if st.cfg.status.calendar { ("Calendar", What::Calendar) } else { ("Home", What::Home) };
+            let (name, opens) = ("Calendar", What::Calendar);
             chunk(f, tr(name), format!("{long}{}{}", comma(), st.clock(minutes(st.now))), Some(smooth_core::i18n::capital(&long)), Act::Toggle(opens), &mut |f| {
                 let (time, like) = (st.bar_clock(st.now), st.bar_clock(20 * 3600));
                 if f.down {
@@ -1165,6 +1165,54 @@ fn resting(st: &State) -> String {
         _ => greeting(st),
     }
 }
+
+#[derive(Clone, Copy)]
+enum DotPattern {
+    Idle,
+    Glow,
+}
+
+/// Picks a color based on the newest unread notification's source app.
+/// Checks `alerts.dot_colors` first, then falls back to built-in app defaults.
+fn notification_dot(st: &State) -> (Color, DotPattern) {
+    let Some(n) = st.notes.first() else {
+        return (smooth_core::color::rgb(0x8A8A8E), DotPattern::Idle);
+    };
+    let who = format!("{} {} {}", n.app, n.aumid, n.source.as_deref().unwrap_or("")).to_ascii_lowercase();
+    if let Some(hex) = st.cfg.alerts.dot_colors.iter().find(|(k, _)| !k.is_empty() && who.contains(&k.to_ascii_lowercase())).map(|(_, v)| v) {
+        if let Some(c) = Color::parse(hex) {
+            return (c, DotPattern::Glow);
+        }
+    }
+    let color = if who.contains("bluebubbles") {
+        smooth_core::color::rgb(0x0A84FF)
+    } else if who.contains("discord") {
+        smooth_core::color::rgb(0x5865F2)
+    } else if who.contains("whatsapp") {
+        smooth_core::color::rgb(0x25D366)
+    } else if who.contains("telegram") || who.contains("signal") {
+        smooth_core::color::rgb(0x2AABEE)
+    } else if who.contains("slack") || who.contains("teams") {
+        smooth_core::color::rgb(0x8B5CF6)
+    } else if who.contains("mail") || who.contains("outlook") || who.contains("thunderbird") {
+        smooth_core::color::rgb(0x38BDF8)
+    } else {
+        st.pal.accent
+    };
+    (color, DotPattern::Glow)
+}
+
+fn draw_notification_dot(p: &mut smooth_compose::Painter, cx: f32, cy: f32, color: Color, pattern: DotPattern) {
+    match pattern {
+        DotPattern::Idle => {
+            p.circle(cx, cy, 3.5, color.alpha(0.65));
+        }
+        DotPattern::Glow => {
+            p.circle(cx, cy, 6.0, color.alpha(0.24));
+            p.circle(cx, cy, 3.5, color);
+        }
+    }
+}
 /// The colour of the album cover, if that is wanted and there is one.
 pub fn music_color(st: &State) -> Color {
     st.cover.as_ref().and_then(|c| c.2).filter(|_| st.cfg.look.album_colour && st.pal.edge.is_none()).unwrap_or(st.pal.accent)
@@ -1234,9 +1282,12 @@ fn says(f: &mut Flow, st: &State, ctx: Ctx, what: Pill, wide: f32) {
             // As round as it gets.
             (AtRest::Dot, _) => f.add(PILL_H, |ui, r| ui.p.circle(r.cx(), r.cy(), 3.5, c.accent)),
             (AtRest::Greeting, _) => {
-                let dnd = st.cfg.alerts.do_not_disturb;
-                let (icon, color) = if dnd { (g::BELL_OFF, c.faint) } else { (g::BELL, c.text) };
-                f.add(PILL_H, |ui, r| ui.p.icon(icon, r, 16.0, color));
+                if st.cfg.alerts.do_not_disturb {
+                    f.add(PILL_H, |ui, r| ui.p.icon(g::BELL_OFF, r, 16.0, c.faint));
+                } else {
+                    let (dot_color, pattern) = notification_dot(st);
+                    f.add(PILL_H, |ui, r| draw_notification_dot(ui.p, r.cx(), r.cy(), dot_color, pattern));
+                }
             }
             (AtRest::Weather, Some(w)) => {
                 f.gap(16.0);

@@ -19,9 +19,8 @@ const SHORT: f32 = 120.0;
 const EVENT: f32 = 40.0;
 const EVENTS: usize = 4;
 
-fn tabs(st: &State) -> Vec<Tab> {
-    let h = &st.cfg.home;
-    [(h.stash, Tab::Stash), (h.todo, Tab::Todo), (h.notifications, Tab::Notes)].into_iter().filter(|t| t.0).map(|t| t.1).collect()
+fn tabs(_st: &State) -> Vec<Tab> {
+    vec![Tab::Notes]
 }
 fn has_lyrics(st: &State) -> bool {
     st.cfg.pill.lyrics && st.music().is_some()
@@ -63,28 +62,16 @@ impl Parts {
         }
         if let Some(list) = self.list {
             // A single list needs no switch above it.
-            y += if tabs(st).len() > 1 { 36.0 + 10.0 } else { 0.0 } + list + 10.0;
-        }
-        if st.cfg.home.calendar {
-            y += 34.0 + 22.0 + weeks as f32 * 40.0 + 8.0 + self.events as f32 * EVENT + 8.0 + 40.0 + PAD - 4.0;
+            y += if tabs(st).len() > 1 { 36.0 + 10.0 } else { 0.0 } + list + PAD;
         }
         y
     }
 }
 /// The field for a new event is at the very end. To keep it in reach on a low screen the day shows fewer events and the
-/// list gets shorter. What is above the calendar leaves only for the whole month, and is back when that is closed.
+/// list gets shorter.
 fn parts(st: &State, ctx: Ctx) -> Parts {
     let (h, room) = (&st.cfg.home, crate::layout::room(st, ctx));
     let mut p = Parts { media: h.media && st.track.is_some(), timer: h.timer, list: tab(st).map(|_| SHORT), events: 1 };
-    if h.calendar && st.month {
-        // As for the longest month, so that nothing comes and goes from one to the next.
-        let leaving: [fn(&mut Parts); 3] = [|p| p.list = None, |p| p.timer = false, |p| p.media = false];
-        for leave in leaving {
-            if p.height(st, 6) > room {
-                leave(&mut p);
-            }
-        }
-    }
     let weeks = weeks(st);
     let more = ((room - p.height(st, weeks)) / EVENT).max(0.0) as usize;
     p.events = st.agenda(st.day).len().min(EVENTS).min(1 + more).max(1);
@@ -208,27 +195,81 @@ pub fn draw(ui: &mut Ui) {
             ui.out.body = Some((list, rows as f32 * row_height(on) + extra));
         }
     }
-    if st.cfg.home.calendar {
-        calendar(ui, a, parts.events, None);
-    }
 }
 
 /// How many weeks the calendar of the clock shows: always as many as the longest month has, so that it stays as it is while
 /// one turns its leaves.
 const WEEKS: usize = 6;
+const TODO_GAP: f32 = 14.0;
+const TODO_HEAD: f32 = 26.0;
+const TODO_ROW: f32 = 36.0;
+const TODO_EMPTY: f32 = 32.0;
+const TODO_FIELD_GAP: f32 = 8.0;
+const TODO_FIELD: f32 = 36.0;
+
+fn todo_list_h(st: &State) -> f32 {
+    if st.todos.is_empty() {
+        TODO_EMPTY
+    } else {
+        st.todos.len().min(5) as f32 * TODO_ROW
+    }
+}
+fn todo_section_h(st: &State) -> f32 {
+    TODO_GAP + TODO_HEAD + todo_list_h(st) + TODO_FIELD_GAP + TODO_FIELD
+}
 fn month_events(st: &State, ctx: Ctx) -> (usize, f32) {
     let rest = PAD + 34.0 + 22.0 + WEEKS as f32 * 40.0 + 8.0 + 8.0 + 40.0 + PAD - 4.0;
-    let most = ((crate::layout::room(st, ctx) - rest) / EVENT).max(1.0) as usize;
+    let todo_h = todo_section_h(st);
+    let most = ((crate::layout::room(st, ctx) - rest - todo_h) / EVENT).max(1.0) as usize;
     let n = st.agenda(st.day).len().clamp(1, EVENTS).min(most);
-    (n, rest + n as f32 * EVENT)
+    (n, rest + n as f32 * EVENT + todo_h)
 }
 pub fn month_size(st: &State, ctx: Ctx) -> (f32, f32) {
     (384.0, month_events(st, ctx).1)
 }
-/// The month on its own, for the clock.
+/// The month on its own, plus the to-do list, for the clock.
 pub fn month(ui: &mut Ui) {
-    let a = ui.p.area().inset(PAD, PAD);
-    calendar(ui, a, month_events(ui.st, ui.ctx).0, Some(WEEKS));
+    let st = ui.st;
+    let c = ui.c;
+    let mut a = ui.p.area().inset(PAD, PAD);
+    let events = month_events(st, ui.ctx).0;
+    let cal_h = 34.0 + 22.0 + WEEKS as f32 * 40.0 + 8.0 + 8.0 + 40.0 + events as f32 * EVENT - 4.0;
+    calendar(ui, a.cut_top(cal_h), events, Some(WEEKS));
+
+    let gap = a.cut_top(TODO_GAP);
+    ui.p.fill(rect(gap.x, gap.cy(), gap.w, 1.0), 0.0, c.line);
+
+    let title = a.cut_top(TODO_HEAD);
+    ui.text(tr("To do"), title, 13.0, 600, c.dim);
+
+    let field_r = a.cut_bottom(TODO_FIELD);
+    a.cut_bottom(TODO_FIELD_GAP);
+    ui.field(field_r, Field::Todo, tr("Add a to-do"), Some(g::ADD), 13.0);
+
+    if st.todos.is_empty() {
+        ui.text("All done — write down what you must not forget", rect(a.x + 4.0, a.y, a.w - 8.0, a.h), 12.5, 400, c.faint);
+    } else {
+        for (i, t) in st.todos.iter().enumerate() {
+            if a.h < TODO_ROW - 0.5 {
+                break;
+            }
+            let mut r = a.cut_top(TODO_ROW);
+            let hit = rect(r.x, r.y + 1.0, r.w, TODO_ROW - 2.0);
+            let s = ui.spot(hit, &t.text, 10.0, Act::TodoDone(i));
+            s.role = Role::Toggle(t.done);
+            r.cut_left(8.0);
+            let b = r.cut_left(20.0).center(18.0, 18.0);
+            if t.done {
+                ui.p.fill(b, 6.0, c.accent);
+                ui.p.icon(g::CHECK, b, 11.0, c.on_accent);
+            } else {
+                ui.p.stroke(b, 6.0, 1.6, c.faint);
+            }
+            r.cut_left(10.0);
+            ui.icon_button(r.cut_right(30.0).center(26.0, 26.0), g::CLOSE, tr("Delete"), Act::TodoDelete(i));
+            ui.text(&t.text, r, 13.0, 400, if t.done { c.faint } else { c.text });
+        }
+    }
 }
 
 fn player_target(st: &State, source: &str) -> Option<Act> {
@@ -774,6 +815,26 @@ mod tests {
         st.notes = notes(40);
         assert_eq!(list(&st, 1080.0), LIST_MOST);
         assert_eq!(list(&st, 680.0), LIST, "a low screen keeps it as it was");
+    }
+    #[test]
+    fn calendar_todo_sections_do_not_overlap() {
+        let easel = Easel::new();
+        let ctx = screen(1080.0);
+        for count in [0, 1, 3, 6] {
+            let mut st = state();
+            st.todos = (0..count).map(|i| smooth_core::store::Todo { text: format!("Task {i}"), done: false, day: st.today() }).collect();
+            let sz = month_size(&st, ctx);
+            let out = easel.draw(&st, ctx, sz, month);
+            let fields: Vec<_> = out.spots.iter().filter(|s| s.role == Role::Field).collect();
+            assert_eq!(fields.len(), 2, "count={count}: expected event field and todo field");
+            let (event_field, todo_field) = if fields[0].r.y < fields[1].r.y { (fields[0], fields[1]) } else { (fields[1], fields[0]) };
+            assert!(todo_field.r.y >= event_field.r.bottom() + TODO_GAP + TODO_HEAD, "count={count}: todo field too close to event field");
+            for s in out.spots.iter().filter(|s| matches!(s.act, Act::TodoDone(_) | Act::TodoDelete(_))) {
+                assert!(s.r.bottom() <= todo_field.r.y - TODO_FIELD_GAP + 0.5, "count={count}: todo item overlaps input field");
+                assert!(s.r.y >= event_field.r.bottom() + TODO_GAP + TODO_HEAD - 0.5, "count={count}: todo item overlaps header");
+            }
+            assert!(todo_field.r.bottom() <= sz.1 - PAD + 0.5, "count={count}: todo field clipped off bottom");
+        }
     }
     #[test]
     fn every_event_of_a_full_day_can_be_reached() {

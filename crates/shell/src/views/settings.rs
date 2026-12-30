@@ -1118,6 +1118,54 @@ fn alerts(l: &mut List) {
         l.toggle(tr("Hide the banners of Windows"), tr("Except for calls, alarms and reminders, which have buttons"), cfg.alerts.only_ours, |c| c.alerts.only_ours ^= true);
         l.toggle(tr("When a window or a tray icon flashes"), tr("Some messengers do nothing else when somebody writes"), cfg.alerts.flashing, |c| c.alerts.flashing ^= true);
     }
+    l.section("Dot colors");
+    let mut apps: Vec<String> = cfg.alerts.dot_colors.keys().cloned().collect();
+    for n in &st.notes {
+        let name = if n.app.is_empty() { st.app_name(&n.aumid) } else { n.app.clone() };
+        if !name.is_empty() && !apps.iter().any(|a| a.eq_ignore_ascii_case(&name)) {
+            apps.push(name);
+        }
+    }
+    for a in &st.apps {
+        if !a.name.is_empty() && !apps.iter().any(|x| x.eq_ignore_ascii_case(&a.name)) && apps.len() < 40 {
+            apps.push(a.name.clone());
+        }
+    }
+    if apps.is_empty() {
+        l.note("Open an app or receive a notification to customize its dot color.");
+    } else {
+        let swatches = ["#0A84FF", "#5865F2", "#25D366", "#8B5CF6", "#FB923C", "#F472B6", "#FB7185", "#FFFFFF"];
+        for app in apps {
+            let current = cfg.alerts.dot_colors.iter().find(|(k, _)| k.eq_ignore_ascii_case(&app)).map(|(_, v)| v.clone()).unwrap_or_default();
+            let sub = if current.is_empty() { "Default".to_string() } else { current.clone() };
+            let Some(q) = l.row(&app, &sub, swatches.len() as f32 * 26.0 + 28.0) else { continue };
+            let c = l.ui.c;
+            let mut x = q.right();
+            // Clear/reset button
+            let reset_r = rect(x - 24.0, q.cy() - 12.0, 24.0, 24.0);
+            x -= 28.0;
+            if !current.is_empty() {
+                l.ui.p.icon(g::CLOSE, reset_r, 11.0, c.dim);
+                let key = app.clone();
+                l.ui.spot(reset_r, "Reset color", 12.0, Act::Set(Rc::new(move |cfg| cfg.alerts.dot_colors.retain(|k, _| !k.eq_ignore_ascii_case(&key)))));
+            }
+            for hex in swatches.iter().rev() {
+                let r = rect(x - 22.0, q.cy() - 11.0, 22.0, 22.0);
+                x -= 26.0;
+                if let Some(col) = smooth_core::color::Color::parse(hex) {
+                    l.ui.p.circle(r.cx(), r.cy(), 8.0, col);
+                    if current.eq_ignore_ascii_case(hex) {
+                        l.ui.p.stroke(r, 11.0, 1.5, c.text);
+                    }
+                    let (key, val) = (app.clone(), (*hex).to_string());
+                    l.ui.spot(r, hex, 11.0, Act::Set(Rc::new(move |cfg| {
+                        cfg.alerts.dot_colors.retain(|k, _| !k.eq_ignore_ascii_case(&key));
+                        cfg.alerts.dot_colors.insert(key.clone(), val.clone());
+                    })));
+                }
+            }
+        }
+    }
 }
 
 fn keys(l: &mut List) {

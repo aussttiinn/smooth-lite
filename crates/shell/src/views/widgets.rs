@@ -437,7 +437,7 @@ fn limits(ui: &mut Ui, mut a: Rect) {
     title(ui, &mut a, tr("AI limits"), "");
     a.cut_top(4.0);
     if plans(st).next().is_none() {
-        ui.empty(a, g::BOLT, tr("Disabled"), "AI integrations are removed in this build");
+        ui.empty(a, g::BOLT, "Disabled", "AI integrations are removed in this build");
         return;
     }
     ui.out.body = Some((a, plans_height(st)));
