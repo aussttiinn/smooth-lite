@@ -1031,6 +1031,8 @@ pub struct Alerts {
     pub dot_colors: BTreeMap<String, String>,
     /// Notification dot blink interval in milliseconds (0 = solid, no blink).
     pub blink_speed: u32,
+    /// Cycle unread notification icon + title inside the notification pill.
+    pub ticker: bool,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -1300,6 +1302,7 @@ impl Default for Alerts {
             no_flash: vec![],
             dot_colors: BTreeMap::new(),
             blink_speed: 700,
+            ticker: false,
         }
     }
 }

@@ -60,6 +60,7 @@ pub enum Tick {
     Minute,
     Second,
     Blink,
+    Ticker,
     /// The next second on the clock of the bar.
     Clock,
     Stats,
@@ -859,6 +860,11 @@ impl App {
             self.cancel(Tick::Blink);
             self.st.dot_lit = true;
         }
+        if self.st.cfg.alerts.ticker && self.st.notes.len() > 1 && !self.st.cfg.alerts.do_not_disturb {
+            self.after(Tick::Ticker, 2500);
+        } else {
+            self.cancel(Tick::Ticker);
+        }
         let light = self.tells_brightness();
         smooth_platform::indicator::replace(light, || self.link.post(Msg::Brightness));
         // When does what the pill shows run out?
@@ -935,6 +941,13 @@ impl App {
                     self.after(Tick::Blink, speed as u64);
                 } else {
                     self.st.dot_lit = true;
+                }
+            }
+            Tick::Ticker => {
+                if self.st.cfg.alerts.ticker && self.st.notes.len() > 1 && !self.st.cfg.alerts.do_not_disturb {
+                    self.st.ticker_idx = self.st.ticker_idx.wrapping_add(1);
+                    self.dirty |= topic::PILL;
+                    self.after(Tick::Ticker, 2500);
                 }
             }
             Tick::Second => {

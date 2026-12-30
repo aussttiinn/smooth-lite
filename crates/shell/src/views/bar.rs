@@ -1178,6 +1178,10 @@ fn notification_dot(st: &State) -> (Color, DotPattern) {
     let Some(n) = st.notes.first() else {
         return (smooth_core::color::rgb(0x8A8A8E), DotPattern::Idle);
     };
+    notification_dot_for(st, n)
+}
+
+fn notification_dot_for(st: &State, n: &smooth_platform::notify::Note) -> (Color, DotPattern) {
     let who = format!("{} {} {}", n.app, n.aumid, n.source.as_deref().unwrap_or("")).to_ascii_lowercase();
     if let Some(hex) = st.cfg.alerts.dot_colors.iter().find(|(k, _)| !k.is_empty() && who.contains(&k.to_ascii_lowercase())).map(|(_, v)| v) {
         if let Some(c) = Color::parse(hex) {
@@ -1284,6 +1288,30 @@ fn says(f: &mut Flow, st: &State, ctx: Ctx, what: Pill, wide: f32) {
             (AtRest::Greeting, _) => {
                 if st.cfg.alerts.do_not_disturb {
                     f.add(PILL_H, |ui, r| ui.p.icon(g::BELL_OFF, r, 16.0, c.faint));
+                } else if st.cfg.alerts.ticker && !st.notes.is_empty() {
+                    let n = &st.notes[st.ticker_idx % st.notes.len()];
+                    let (dot_color, pattern) = notification_dot_for(st, n);
+                    let lit = st.cfg.alerts.blink_speed == 0 || st.dot_lit;
+                    let text = if !n.title.trim().is_empty() {
+                        n.title.trim().to_string()
+                    } else if !n.app.is_empty() {
+                        n.app.clone()
+                    } else {
+                        st.app_name(&n.aumid)
+                    };
+                    let icon = if n.aumid.is_empty() { IconRef::Glyph(g::BELL) } else { IconRef::App(st.sender(n)) };
+                    let w = f.sh.measure(&text, 12.5, 600, None).0.ceil().min(160.0);
+                    f.gap(12.0);
+                    f.add(12.0, |ui, r| draw_notification_dot(ui.p, r.cx(), r.cy(), dot_color, pattern, lit));
+                    f.gap(6.0);
+                    f.add(18.0, |ui, r| ui.picture(&icon, r.center(18.0, 18.0)));
+                    f.gap(7.0);
+                    f.add(w, |ui, r| ui.text(&text, r, 12.5, 600, c.text));
+                    if st.notes.len() > 1 {
+                        f.gap(6.0);
+                        f.text(&format!("{}", st.notes.len()), 11.5, 400, c.faint);
+                    }
+                    f.gap(14.0);
                 } else {
                     let (dot_color, pattern) = notification_dot(st);
                     let lit = st.cfg.alerts.blink_speed == 0 || st.dot_lit;

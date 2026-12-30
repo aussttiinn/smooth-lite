@@ -694,6 +694,8 @@ pub struct State {
     pub notes_denied: bool,
     /// Current blink phase of the notification LED dot.
     pub dot_lit: bool,
+    /// Index of the unread notification currently shown in the ticker pill.
+    pub ticker_idx: usize,
     /// The sender whose notifications are all listed.
     pub unfolded: Option<String>,
     pub toast: Option<Toast>,
@@ -908,6 +910,7 @@ impl State {
             notes: vec![],
             notes_denied: false,
             dot_lit: true,
+            ticker_idx: 0,
             unfolded: None,
             toast: None,
             code: None,

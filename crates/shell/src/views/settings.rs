@@ -1124,6 +1124,7 @@ fn alerts(l: &mut List) {
         "How fast the notification light blinks",
         picks!(cfg.alerts.blink_speed, alerts.blink_speed; "Solid" => 0, "Slow" => 1200, "Normal" => 700, "Fast" => 350),
     );
+    l.toggle("Notification ticker", "Cycle unread notification icon and title in the pill", cfg.alerts.ticker, |c| c.alerts.ticker ^= true);
     let mut apps: Vec<String> = cfg.alerts.dot_colors.keys().cloned().collect();
     for n in &st.notes {
         let name = if n.app.is_empty() { st.app_name(&n.aumid) } else { n.app.clone() };
