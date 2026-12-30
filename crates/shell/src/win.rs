@@ -502,7 +502,6 @@ pub fn host() -> Result<isize> {
         for m in IDS.get() {
             let _ = ChangeWindowMessageFilterEx(h, m, MSGFLT_ALLOW, None);
         }
-        smooth_platform::clipboard::watch(id(h));
         Ok(id(h))
     }
 }

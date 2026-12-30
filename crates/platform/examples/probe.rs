@@ -101,16 +101,7 @@ fn main() {
                 let t = Instant::now();
                 println!("{:#?} in {:?}", s.top(4, stats::By::Cpu, &Default::default()), t.elapsed());
             }
-            "clip" => println!(
-                "{}",
-                match clipboard::read_changed(0, &mut 0) {
-                    Some(clipboard::Clip::Text(t)) => format!("text, {} characters", t.chars().count()),
-                    Some(clipboard::Clip::Files(f)) => format!("{} files", f.len()),
-                    Some(clipboard::Clip::Image(p)) => format!("{p:?}"),
-                    Some(clipboard::Clip::Png(b)) => format!("PNG, {} bytes", b.len()),
-                    None => "nothing".into(),
-                }
-            ),
+            "clip" => println!("clipboard monitoring removed"),
             "notes" => {
                 let _tx = notify::start(std::sync::Arc::new(|e| match e {
                     notify::Event::Denied => println!("denied"),
@@ -158,7 +149,6 @@ fn main() {
                 x.blur(8);
                 println!("{} choices", wallpaper::choices(60).len());
             }
-            "web" => println!("{:?}", web::get("https://api.open-meteo.com/v1/forecast?latitude=52&longitude=21&current=temperature_2m").map(|t| t.len())),
             "privacy" => {
                 privacy::watch(show("in use"));
                 wait(200);

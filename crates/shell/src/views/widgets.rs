@@ -435,12 +435,9 @@ fn limits(ui: &mut Ui, mut a: Rect) {
     let w = ui.p.measure(tr("AI limits"), 15.0, 600) + 9.0;
     ui.text(what, rect(a.x + w, a.y + 1.0, a.w - w - 30.0, 24.0), 12.5, 400, ui.c.faint);
     title(ui, &mut a, tr("AI limits"), "");
-    ui.icon_button(gear, g::SETTINGS, tr("Settings"), Act::Open(What::Settings(Page::Ai)));
     a.cut_top(4.0);
     if plans(st).next().is_none() {
-        let foot = a.cut_bottom(36.0);
-        ui.empty(a, g::BOLT, tr("No numbers yet"), tr("Choose where they should come from"));
-        ui.button(foot, None, tr("Choose sources"), Kind::Normal, Act::Open(What::Settings(Page::Ai)));
+        ui.empty(a, g::BOLT, "Disabled", "AI integrations are removed in this build");
         return;
     }
     ui.out.body = Some((a, plans_height(st)));

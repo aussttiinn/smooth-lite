@@ -18,7 +18,7 @@ use smooth_platform::stats::{Disk, Gpu};
 use smooth_platform::tray::Pace;
 
 pub const H: f32 = 40.0;
-pub const PILL_H: f32 = 46.0;
+pub const PILL_H: f32 = H;
 pub const SLOT: f32 = 42.0;
 /// The sprite of the mark, among those of the apps, and the picture for it among the chosen ones.
 pub const START: &str = "start:";
@@ -716,7 +716,7 @@ fn island(f: &mut Flow, st: &State, ctx: Ctx, i: Island) {
                 return;
             }
             let long = st.long_date(day) + &st.second(day).map_or(String::new(), |d| format!(" · {}", d.full));
-            let (name, opens) = if st.cfg.status.calendar { ("Calendar", What::Calendar) } else { ("Home", What::Home) };
+            let (name, opens) = ("Calendar", What::Calendar);
             chunk(f, tr(name), format!("{long}{}{}", comma(), st.clock(minutes(st.now))), Some(smooth_core::i18n::capital(&long)), Act::Toggle(opens), &mut |f| {
                 let (time, like) = (st.bar_clock(st.now), st.bar_clock(20 * 3600));
                 if f.down {
@@ -1165,6 +1165,58 @@ fn resting(st: &State) -> String {
         _ => greeting(st),
     }
 }
+
+#[derive(Clone, Copy)]
+enum DotPattern {
+    Idle,
+    Glow,
+}
+
+/// Picks a color based on the newest unread notification's source app.
+/// Checks `alerts.dot_colors` first, then falls back to built-in app defaults.
+fn notification_dot(st: &State) -> (Color, DotPattern) {
+    let Some(n) = st.notes.first() else {
+        return (smooth_core::color::rgb(0x8A8A8E), DotPattern::Idle);
+    };
+    notification_dot_for(st, n)
+}
+
+fn notification_dot_for(st: &State, n: &smooth_platform::notify::Note) -> (Color, DotPattern) {
+    let who = format!("{} {} {}", n.app, n.aumid, n.source.as_deref().unwrap_or("")).to_ascii_lowercase();
+    if let Some(hex) = st.cfg.alerts.dot_colors.iter().find(|(k, _)| !k.is_empty() && who.contains(&k.to_ascii_lowercase())).map(|(_, v)| v) {
+        if let Some(c) = Color::parse(hex) {
+            return (c, DotPattern::Glow);
+        }
+    }
+    let color = if who.contains("bluebubbles") {
+        smooth_core::color::rgb(0x0A84FF)
+    } else if who.contains("discord") {
+        smooth_core::color::rgb(0x5865F2)
+    } else if who.contains("whatsapp") {
+        smooth_core::color::rgb(0x25D366)
+    } else if who.contains("telegram") || who.contains("signal") {
+        smooth_core::color::rgb(0x2AABEE)
+    } else if who.contains("slack") || who.contains("teams") {
+        smooth_core::color::rgb(0x8B5CF6)
+    } else if who.contains("mail") || who.contains("outlook") || who.contains("thunderbird") {
+        smooth_core::color::rgb(0x38BDF8)
+    } else {
+        st.pal.accent
+    };
+    (color, DotPattern::Glow)
+}
+
+fn draw_notification_dot(p: &mut smooth_compose::Painter, cx: f32, cy: f32, color: Color, pattern: DotPattern, lit: bool) {
+    match (pattern, lit) {
+        (DotPattern::Glow, true) => {
+            p.circle(cx, cy, 6.0, color.alpha(0.24));
+            p.circle(cx, cy, 3.5, color);
+        }
+        _ => {
+            p.circle(cx, cy, 3.5, smooth_core::color::rgb(0x8A8A8E).alpha(0.30));
+        }
+    }
+}
 /// The colour of the album cover, if that is wanted and there is one.
 pub fn music_color(st: &State) -> Color {
     st.cover.as_ref().and_then(|c| c.2).filter(|_| st.cfg.look.album_colour && st.pal.edge.is_none()).unwrap_or(st.pal.accent)
@@ -1233,6 +1285,39 @@ fn says(f: &mut Flow, st: &State, ctx: Ctx, what: Pill, wide: f32) {
         Pill::Idle => match (st.cfg.pill.at_rest, &st.weather) {
             // As round as it gets.
             (AtRest::Dot, _) => f.add(PILL_H, |ui, r| ui.p.circle(r.cx(), r.cy(), 3.5, c.accent)),
+            (AtRest::Greeting, _) => {
+                if st.cfg.alerts.do_not_disturb {
+                    f.add(PILL_H, |ui, r| ui.p.icon(g::BELL_OFF, r, 16.0, c.faint));
+                } else if st.cfg.alerts.ticker && !st.notes.is_empty() {
+                    let n = &st.notes[st.ticker_idx % st.notes.len()];
+                    let (dot_color, pattern) = notification_dot_for(st, n);
+                    let lit = st.cfg.alerts.blink_speed == 0 || st.dot_lit;
+                    let text = if !n.title.trim().is_empty() {
+                        n.title.trim().to_string()
+                    } else if !n.app.is_empty() {
+                        n.app.clone()
+                    } else {
+                        st.app_name(&n.aumid)
+                    };
+                    let icon = if n.aumid.is_empty() { IconRef::Glyph(g::BELL) } else { IconRef::App(st.sender(n)) };
+                    let w = f.sh.measure(&text, 12.5, 600, None).0.ceil().min(160.0);
+                    f.gap(12.0);
+                    f.add(12.0, |ui, r| draw_notification_dot(ui.p, r.cx(), r.cy(), dot_color, pattern, lit));
+                    f.gap(6.0);
+                    f.add(18.0, |ui, r| ui.picture(&icon, r.center(18.0, 18.0)));
+                    f.gap(7.0);
+                    f.add(w, |ui, r| ui.text(&text, r, 12.5, 600, c.text));
+                    if st.notes.len() > 1 {
+                        f.gap(6.0);
+                        f.text(&format!("{}", st.notes.len()), 11.5, 400, c.faint);
+                    }
+                    f.gap(14.0);
+                } else {
+                    let (dot_color, pattern) = notification_dot(st);
+                    let lit = st.cfg.alerts.blink_speed == 0 || st.dot_lit;
+                    f.add(PILL_H, |ui, r| draw_notification_dot(ui.p, r.cx(), r.cy(), dot_color, pattern, lit));
+                }
+            }
             (AtRest::Weather, Some(w)) => {
                 f.gap(16.0);
                 f.text(sky_glyph(w.sky, w.day), 16.0, 400, c.text);

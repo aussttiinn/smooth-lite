@@ -142,14 +142,13 @@ pub enum Page {
     Search,
     Alerts,
     Keys,
-    Ai,
     Feeds,
     Privacy,
     About,
 }
 impl Page {
-    pub const ALL: [Page; 14] =
-        [Page::General, Page::Look, Page::Bar, Page::Islands, Page::Apps, Page::Home, Page::Quick, Page::Search, Page::Alerts, Page::Keys, Page::Ai, Page::Feeds, Page::Privacy, Page::About];
+    pub const ALL: [Page; 13] =
+        [Page::General, Page::Look, Page::Bar, Page::Islands, Page::Apps, Page::Home, Page::Quick, Page::Search, Page::Alerts, Page::Keys, Page::Feeds, Page::Privacy, Page::About];
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -693,6 +692,10 @@ pub struct State {
 
     pub notes: Vec<os::notify::Note>,
     pub notes_denied: bool,
+    /// Current blink phase of the notification LED dot.
+    pub dot_lit: bool,
+    /// Index of the unread notification currently shown in the ticker pill.
+    pub ticker_idx: usize,
     /// The sender whose notifications are all listed.
     pub unfolded: Option<String>,
     pub toast: Option<Toast>,
@@ -906,6 +909,8 @@ impl State {
             top: vec![],
             notes: vec![],
             notes_denied: false,
+            dot_lit: true,
+            ticker_idx: 0,
             unfolded: None,
             toast: None,
             code: None,
