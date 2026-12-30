@@ -59,6 +59,7 @@ fn measure_every(on_bar: bool, opened: bool, game: bool, looks: u32) -> Option<u
 pub enum Tick {
     Minute,
     Second,
+    Blink,
     /// The next second on the clock of the bar.
     Clock,
     Stats,
@@ -851,6 +852,13 @@ impl App {
         } else if (card || self.progress()) && playing {
             self.after(Tick::Second, 1000);
         }
+        let speed = self.st.cfg.alerts.blink_speed;
+        if !self.st.notes.is_empty() && !self.st.cfg.alerts.do_not_disturb && speed > 0 {
+            self.after(Tick::Blink, speed as u64);
+        } else {
+            self.cancel(Tick::Blink);
+            self.st.dot_lit = true;
+        }
         let light = self.tells_brightness();
         smooth_platform::indicator::replace(light, || self.link.post(Msg::Brightness));
         // When does what the pill shows run out?
@@ -918,6 +926,16 @@ impl App {
                 // Right when the second changes, or the clock would now and then skip one.
                 let into = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.subsec_millis());
                 self.after(Tick::Clock, 1005 - into as u64);
+            }
+            Tick::Blink => {
+                let speed = self.st.cfg.alerts.blink_speed;
+                if !self.st.notes.is_empty() && !self.st.cfg.alerts.do_not_disturb && speed > 0 {
+                    self.st.dot_lit ^= true;
+                    self.dirty |= topic::PILL;
+                    self.after(Tick::Blink, speed as u64);
+                } else {
+                    self.st.dot_lit = true;
+                }
             }
             Tick::Second => {
                 if self.st.timer.as_ref().is_some_and(|t| t.over()) {

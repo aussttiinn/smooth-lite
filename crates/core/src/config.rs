@@ -1029,6 +1029,8 @@ pub struct Alerts {
     pub no_flash: Vec<String>,
     /// Custom notification dot colors by app name/match (case-insensitive substring -> "#rrggbb").
     pub dot_colors: BTreeMap<String, String>,
+    /// Notification dot blink interval in milliseconds (0 = solid, no blink).
+    pub blink_speed: u32,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -1297,6 +1299,7 @@ impl Default for Alerts {
             muted: vec![],
             no_flash: vec![],
             dot_colors: BTreeMap::new(),
+            blink_speed: 700,
         }
     }
 }

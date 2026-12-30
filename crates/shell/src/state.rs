@@ -692,6 +692,8 @@ pub struct State {
 
     pub notes: Vec<os::notify::Note>,
     pub notes_denied: bool,
+    /// Current blink phase of the notification LED dot.
+    pub dot_lit: bool,
     /// The sender whose notifications are all listed.
     pub unfolded: Option<String>,
     pub toast: Option<Toast>,
@@ -905,6 +907,7 @@ impl State {
             top: vec![],
             notes: vec![],
             notes_denied: false,
+            dot_lit: true,
             unfolded: None,
             toast: None,
             code: None,

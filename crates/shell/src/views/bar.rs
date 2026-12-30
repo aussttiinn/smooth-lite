@@ -1202,14 +1202,14 @@ fn notification_dot(st: &State) -> (Color, DotPattern) {
     (color, DotPattern::Glow)
 }
 
-fn draw_notification_dot(p: &mut smooth_compose::Painter, cx: f32, cy: f32, color: Color, pattern: DotPattern) {
-    match pattern {
-        DotPattern::Idle => {
-            p.circle(cx, cy, 3.5, color.alpha(0.65));
-        }
-        DotPattern::Glow => {
+fn draw_notification_dot(p: &mut smooth_compose::Painter, cx: f32, cy: f32, color: Color, pattern: DotPattern, lit: bool) {
+    match (pattern, lit) {
+        (DotPattern::Glow, true) => {
             p.circle(cx, cy, 6.0, color.alpha(0.24));
             p.circle(cx, cy, 3.5, color);
+        }
+        _ => {
+            p.circle(cx, cy, 3.5, smooth_core::color::rgb(0x8A8A8E).alpha(0.30));
         }
     }
 }
@@ -1286,7 +1286,8 @@ fn says(f: &mut Flow, st: &State, ctx: Ctx, what: Pill, wide: f32) {
                     f.add(PILL_H, |ui, r| ui.p.icon(g::BELL_OFF, r, 16.0, c.faint));
                 } else {
                     let (dot_color, pattern) = notification_dot(st);
-                    f.add(PILL_H, |ui, r| draw_notification_dot(ui.p, r.cx(), r.cy(), dot_color, pattern));
+                    let lit = st.cfg.alerts.blink_speed == 0 || st.dot_lit;
+                    f.add(PILL_H, |ui, r| draw_notification_dot(ui.p, r.cx(), r.cy(), dot_color, pattern, lit));
                 }
             }
             (AtRest::Weather, Some(w)) => {

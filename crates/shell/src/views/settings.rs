@@ -1119,6 +1119,11 @@ fn alerts(l: &mut List) {
         l.toggle(tr("When a window or a tray icon flashes"), tr("Some messengers do nothing else when somebody writes"), cfg.alerts.flashing, |c| c.alerts.flashing ^= true);
     }
     l.section("Dot colors");
+    l.pick(
+        "Blink speed",
+        "How fast the notification light blinks",
+        picks!(cfg.alerts.blink_speed, alerts.blink_speed; "Solid" => 0, "Slow" => 1200, "Normal" => 700, "Fast" => 350),
+    );
     let mut apps: Vec<String> = cfg.alerts.dot_colors.keys().cloned().collect();
     for n in &st.notes {
         let name = if n.app.is_empty() { st.app_name(&n.aumid) } else { n.app.clone() };
